@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Getaway — Destinations</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --t-bg-page: #ffffff;
+      --t-bg-search: #f2f2f8;
+      --t-text-primary: #1d1d1d;
+      --t-text-tertiary: rgba(29,29,29,0.62);
+      --t-nav-bg: #ffffff;
+    }
+    [data-theme="dark"] {
+      --t-bg-page: #0d0d0d;
+      --t-bg-search: #1c1c1c;
+      --t-text-primary: #ffffff;
+      --t-text-tertiary: rgba(255,255,255,0.62);
+      --t-nav-bg: #0d0d0d;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--t-bg-page); overflow-x: hidden; }
+    .app { width: 360px; transform-origin: top left; background: var(--t-bg-page); }
+
+    .fi   { font-family: 'Inter', sans-serif; font-weight: 400; }
+    .fi-m { font-family: 'Inter', sans-serif; font-weight: 500; }
+    .fi-b { font-family: 'Inter', sans-serif; font-weight: 700; }
+    p, div { margin: 0; padding: 0; }
+
+    .list-grid {
+      display: flex; flex-wrap: wrap; gap: 12px;
+      padding: 0 16px 16px; width: 100%;
+    }
+    .list-card {
+      position: relative; flex: 1 0 calc(50% - 6px);
+      min-width: calc(50% - 6px); max-width: calc(50% - 6px);
+      height: 258px; border-radius: 24px; overflow: hidden;
+      cursor: pointer;
+    }
+    .list-card-img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; border-radius: 24px;
+    }
+    .list-card-grad {
+      position: absolute; left: 0; top: 86px; width: 100%; height: 172px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0) 3.8%, rgba(0,0,0,1) 60.8%);
+      opacity: 0.79; border-radius: 0 0 24px 24px;
+    }
+    .list-card-body {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 12px; gap: 12px;
+    }
+    .list-tag {
+      display: inline-block; align-self: flex-start;
+      backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+      background: rgba(0,0,0,0.3); border-radius: 4px; padding: 2px 4px;
+    }
+    .list-tag-t {
+      font-size: 11px; line-height: 14px; letter-spacing: 0.05px;
+      color: rgba(255,255,255,0.72); white-space: nowrap;
+    }
+    .list-card-title {
+      font-size: 16px; line-height: 22px; color: white; letter-spacing: -0.18px;
+      max-height: 66px; overflow: hidden; text-overflow: ellipsis;
+      display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    }
+    .list-card-price {
+      font-size: 12px; line-height: 16px; color: rgba(255,255,255,0.72);
+      letter-spacing: 0.01px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+
+    [data-theme="dark"] .t-invert-icon img { filter: brightness(0) invert(1); }
+  </style>
+  <script>
+    (function(){
+      var t = new URLSearchParams(window.location.search).get('theme');
+      if (!t) { try { t = localStorage.getItem('getaway-theme'); } catch(e){} }
+      if (t === 'dark') document.documentElement.setAttribute('data-theme','dark');
+    })();
+  </script>
+  <script src="sections.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <div style="height:64px;"></div>
+
+  <div style="padding:0 16px 0;">
+    <p id="listSectionTitle" class="fi" style="font-size:20px; line-height:26px; color:var(--t-text-primary); letter-spacing:-0.33px; white-space:nowrap;">Getaway plans under ₹5000</p>
+    <div style="display:flex; gap:2px; align-items:center; padding-bottom:2px;">
+      <p class="fi-b" style="font-size:28px; line-height:34px; color:var(--t-text-primary); letter-spacing:-0.59px; white-space:nowrap;">Bangalore</p>
+      <div class="t-invert-icon" style="width:24px; height:24px; flex-shrink:0;">
+        <img src="icons/expand_more.svg" alt="" width="24" height="24" style="display:block; object-fit:contain;">
+      </div>
+    </div>
+  </div>
+
+  <div style="padding:16px;">
+    <div style="background:var(--t-bg-search); border-radius:32px; display:flex; align-items:center; height:48px; padding:4px; gap:4px;">
+      <div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; flex-shrink:0;" class="t-invert-icon">
+        <img src="icons/search.svg" alt="" width="24" height="24" style="display:block; object-fit:contain;">
+      </div>
+      <input id="listSearch" type="text" class="fi" placeholder="Search destinations"
+        style="flex:1; min-width:0; border:none; outline:none; background:transparent;
+               font-size:16px; line-height:22px; color:var(--t-text-primary); letter-spacing:-0.18px;">
+      <div id="listSearchClear" style="width:40px; height:48px; display:none; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer;">
+        <span class="fi" style="font-size:20px; line-height:20px; color:var(--t-text-tertiary);">&times;</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="listGrid" class="list-grid"></div>
+
+  <div id="listEmpty" style="display:none; padding:48px 16px; text-align:center;">
+    <p class="fi-m" style="font-size:16px; line-height:22px; color:var(--t-text-primary); letter-spacing:-0.18px;">No destinations found</p>
+    <p class="fi" style="font-size:14px; line-height:20px; color:var(--t-text-tertiary); margin-top:4px;">Try a different search</p>
+  </div>
+</div>
+
+<div id="listNav" style="position:fixed; top:0; left:0; width:360px; transform-origin:top left;
+     background:var(--t-nav-bg); z-index:999;">
+  <div style="display:flex; align-items:center; padding:8px 4px; gap:4px;">
+    <div id="listBackBtn" style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; flex-shrink:0; cursor:pointer;" class="t-invert-icon">
+      <img src="icons/arrow_back.svg" alt="Back" width="24" height="24" style="display:block; object-fit:contain;">
+    </div>
+    <div style="flex:1;"></div>
+    <div style="width:48px; height:48px; display:flex; align-items:center; justify-content:center; flex-shrink:0;" class="t-invert-icon">
+      <img src="icons/share.svg" alt="Share" width="24" height="24" style="display:block; object-fit:contain;">
+    </div>
+  </div>
+</div>
+
+<script>
+  function setScale() {
+    var app = document.getElementById('app');
+    var nav = document.getElementById('listNav');
+    if (!app) return;
+    var s = window.innerWidth / 360;
+    app.style.marginBottom = '0';
+    app.style.height = 'auto';
+    app.style.transform = 'none';
+    var h = app.scrollHeight;
+    app.style.transform = 'scale(' + s + ')';
+    app.style.height = h + 'px';
+    app.style.overflow = 'hidden';
+    app.style.marginBottom = (h * (s - 1)) + 'px';
+    document.body.style.height = (h * s) + 'px';
+    if (nav) nav.style.transform = 'scale(' + s + ')';
+  }
+
+  var ACTIVE_ITEMS = [];
+
+  function cardDestUrl(item) {
+    if (item.link) return window.getawayWithTheme(item.link);
+    var place = (item.place || '').split(',')[0].trim();
+    var url = 'book-hotel.html?dest=' + encodeURIComponent(place) +
+              '&plan=' + encodeURIComponent(place + ' days') + '&tab=hotel';
+    return window.getawayWithTheme(url);
+  }
+
+  function escAttr(s) { return String(s).replace(/"/g, '&quot;'); }
+
+  function renderCards(items) {
+    var grid = document.getElementById('listGrid');
+    var empty = document.getElementById('listEmpty');
+    if (!grid) return;
+
+    if (!items.length) {
+      grid.innerHTML = '';
+      if (empty) empty.style.display = 'block';
+      setTimeout(setScale, 50);
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+
+    grid.innerHTML = items.map(function(item) {
+      var cardTitle = window.getawayListCardTitle(item);
+      var price = item.price || ('Ideal for ' + item.days);
+      var url = cardDestUrl(item);
+      return '<div class="list-card" onclick="window.location.href=\'' + escAttr(url) + '\'">' +
+        '<img src="' + item.img + '" class="list-card-img" alt="' + escAttr(cardTitle) + '">' +
+        '<div class="list-card-grad"></div>' +
+        '<div class="list-card-body">' +
+          '<div style="display:flex; flex-direction:column; gap:2px; width:100%;">' +
+            (item.tag ? '<div class="list-tag"><p class="fi list-tag-t">' + item.tag + '</p></div>' : '') +
+            '<p class="fi-m list-card-title">' + cardTitle + '</p>' +
+          '</div>' +
+          '<p class="fi list-card-price">' + price + '</p>' +
+        '</div></div>';
+    }).join('');
+
+    setTimeout(setScale, 50);
+  }
+
+  function applySearch(q) {
+    var query = (q || '').trim().toLowerCase();
+    var clear = document.getElementById('listSearchClear');
+    if (clear) clear.style.display = query ? 'flex' : 'none';
+
+    if (!query) { renderCards(ACTIVE_ITEMS); return; }
+    var filtered = ACTIVE_ITEMS.filter(function(item) {
+      var haystack = [item.place, item.heading, item.tag, item.price]
+        .filter(Boolean).join(' ').toLowerCase();
+      return haystack.indexOf(query) !== -1;
+    });
+    renderCards(filtered);
+  }
+
+  function renderListing() {
+    var params = new URLSearchParams(window.location.search);
+    var sectionId = params.get('section') || 'budget';
+    var section = window.GETAWAY_SECTIONS && window.GETAWAY_SECTIONS[sectionId];
+    if (!section) section = window.GETAWAY_SECTIONS.budget;
+
+    document.title = section.title + ' — Getaway';
+    var titleEl = document.getElementById('listSectionTitle');
+    if (titleEl) titleEl.textContent = section.title;
+
+    ACTIVE_ITEMS = section.items || [];
+    renderCards(ACTIVE_ITEMS);
+  }
+
+  document.getElementById('listBackBtn').onclick = function() {
+    window.location.href = window.getawayWithTheme('index.html');
+  };
+
+  var searchInput = document.getElementById('listSearch');
+  if (searchInput) {
+    searchInput.addEventListener('input', function() { applySearch(this.value); });
+  }
+  var searchClear = document.getElementById('listSearchClear');
+  if (searchClear) {
+    searchClear.addEventListener('click', function() {
+      if (searchInput) { searchInput.value = ''; searchInput.focus(); }
+      applySearch('');
+    });
+  }
+
+  window.addEventListener('resize', setScale);
+  window.addEventListener('load', function() {
+    renderListing();
+    setScale();
+    setTimeout(setScale, 300);
+  });
+  renderListing();
+  setScale();
+</script>
+</body>
+</html>

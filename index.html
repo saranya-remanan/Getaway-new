@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Getaway — Pilgrim</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Courgette&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ── Theme tokens (light = default, dark = Figma option2 / node 3087:8149) ── */
+    :root {
+      --t-bg-page: #ffffff;
+      --t-bg-surface: #ffffff;
+      --t-bg-chip: #ffffff;
+      --t-bg-section-alt: #f2f2f8;
+      --t-bg-section-cultural: #f7e7ea;
+      --t-bg-polaroid: #ffffff;
+      --t-text-primary: #1d1d1d;
+      --t-text-secondary: rgba(29,29,29,0.64);
+      --t-text-muted: rgba(29,29,29,0.69);
+      --t-card-text-primary: #1d1d1d;
+      --t-card-text-muted: rgba(29,29,29,0.69);
+      --t-text-link: #1d1d1d;
+      --t-border-weak: #e6e6e6;
+      --t-dot-inactive: rgba(29,29,29,0.2);
+      --t-dot-active: #1d1d1d;
+      --t-shadow-polaroid-1: rgba(0,0,0,0.08);
+      --t-shadow-polaroid-2: rgba(0,0,0,0.08);
+      --t-accent-orange: #e76823;
+    }
+    [data-theme="dark"] {
+      /* All section backgrounds — same flat near-black */
+      --t-bg-page: #0d0d0d;
+      --t-bg-surface: #0d0d0d;
+      --t-bg-section-alt: #0d0d0d;
+      --t-bg-section-cultural: #0d0d0d;
+      /* Polaroid cards stay WHITE in dark mode (light card on dark stage) */
+      --t-bg-polaroid: #ffffff;
+      /* Category chips + search bar — slightly lifted dark surface */
+      --t-bg-chip: #1c1c1c;
+      /* General text (page headings, CTAs, labels) */
+      --t-text-primary: #ffffff;
+      --t-text-secondary: rgba(255,255,255,0.64);
+      --t-text-muted: rgba(255,255,255,0.69);
+      /* Polaroid card text stays dark because card bg is white */
+      --t-card-text-primary: #1d1d1d;
+      --t-card-text-muted: rgba(29,29,29,0.69);
+      --t-text-link: #ffffff;
+      /* Chip / search bar borders — faint white stroke */
+      --t-border-weak: rgba(255,255,255,0.10);
+      /* Carousel dots */
+      --t-dot-inactive: rgba(255,255,255,0.22);
+      --t-dot-active: #ffffff;
+      /* Polaroid card shadows — stronger contrast against dark bg */
+      --t-shadow-polaroid-1: rgba(0,0,0,0.35);
+      --t-shadow-polaroid-2: rgba(0,0,0,0.50);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--t-bg-page); overflow-x: hidden; }
+    .app { width: 360px; transform-origin: top left; background: var(--t-bg-page); }
+
+    .fi   { font-family: 'Inter', sans-serif; font-weight: 400; }
+    .fi-m { font-family: 'Inter', sans-serif; font-weight: 500; }
+    .fi-b { font-family: 'Inter', sans-serif; font-weight: 700; }
+    .fc   { font-family: 'Caveat', cursive;   font-weight: 400; }
+    .fcg  { font-family: 'Courgette', cursive; font-weight: 400; }
+
+    p, div { margin: 0; padding: 0; }
+
+    .no-scroll::-webkit-scrollbar { display: none; }
+    .no-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Reusable card-overlay styles */
+    .card-img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; border-radius: inherit;
+    }
+
+    /* ── Carousel ─────────────────────────────── */
+    #carousel { user-select:none; -webkit-user-select:none; }
+
+    /* All cards share fixed DOM size — only transform+opacity animate (GPU, no reflow) */
+    .c-card {
+      position: absolute;
+      left: 21.6px; top: 0;
+      width: 316.8px; height: 449.9px;
+      border-radius: 26.4px;
+      overflow: hidden;
+      transform-origin: center center;
+      transition:
+        transform 0.44s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity   0.44s cubic-bezier(0.4, 0, 0.2, 1);
+      will-change: transform, opacity;
+    }
+    /* scale = 230.4/316.8 = 0.7273  |  side card x-offset = ±281.6px */
+    /* center */ .c-card.s-c  { transform: translateX(0)        scale(1);      opacity: 1;   z-index: 2; cursor: pointer; }
+    /* left   */ .c-card.s-l  { transform: translateX(-281.6px) scale(0.7273); opacity: 0.5; z-index: 1; }
+    /* right  */ .c-card.s-r  { transform: translateX(281.6px)  scale(0.7273); opacity: 0.5; z-index: 1; }
+    /* far-L  */ .c-card.s-fl { transform: translateX(-620px)   scale(0.7273); opacity: 0;   z-index: 0; }
+    /* far-R  */ .c-card.s-fr { transform: translateX(620px)    scale(0.7273); opacity: 0;   z-index: 0; }
+
+    /* card overlay (bottom-up meta) */
+    .c-overlay {
+      position: absolute; bottom: 0; left: 0; width: 100%;
+      padding: 18px; padding-top: 56px;
+      display: flex; flex-direction: column; gap: 12px;
+      background: linear-gradient(to top,
+        rgba(0,0,0,0.82) 0%,
+        rgba(0,0,0,0.60) 40%,
+        rgba(0,0,0,0) 80%
+      );
+    }
+    .c-date {
+      background: rgba(0,0,0,0.7);
+      border: 1px solid rgba(255,255,255,0.15);
+      border-radius: 20px;
+      padding: 5px 12px; align-self: flex-start;
+    }
+    .c-title { display:flex; flex-direction:column; gap:4.4px; width:100%; }
+    .c-tag {
+      backdrop-filter: blur(2.2px);
+      -webkit-backdrop-filter: blur(2.2px);
+      background: rgba(0,0,0,0.3); border-radius: 4px;
+      padding: 2.2px 4.4px; align-self: flex-start;
+    }
+    .dest-card {
+      position: relative; width: 182px; height: 258px;
+      border-radius: 24px; overflow: hidden; flex-shrink: 0;
+    }
+    .dest-card-grad {
+      position: absolute; left: 0; top: 86px; width: 182px; height: 172px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0) 3.8%, black 60.8%);
+      opacity: 0.79; border-radius: 0 0 24px 24px;
+    }
+    .dest-card-body {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; justify-content: flex-end;
+      padding: 12px; gap: 8px;
+    }
+    .dest-meta { display: flex; flex-direction: column; gap: 4px; }
+    .dest-pill {
+      display: inline-block; align-self: flex-start;
+      backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+      background: rgba(0,0,0,0.3); border-radius: 4px; padding: 2px 4px;
+    }
+    .dest-pill-place { background: rgba(0,0,0,0.45); }
+    .dest-pill-t {
+      font-size: 11px; line-height: 14px; letter-spacing: 0.05px; white-space: nowrap;
+      color: rgba(255,255,255,0.72);
+    }
+    .dest-pill-place .dest-pill-t { color: rgba(255,255,255,0.92); }
+    .dest-head {
+      font-size: 16px; line-height: 22px; color: white; letter-spacing: -0.18px;
+      max-height: 66px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .dest-days {
+      font-size: 12px; line-height: 16px; color: rgba(255,255,255,0.72); letter-spacing: 0.01px;
+    }
+
+    /* ── Polaroid card deck (Historical) ──────────── */
+    .p-card {
+      position: absolute;
+      left: calc(50% - 123px);
+      top: 0;
+      width: 246px;
+      height: 333px;
+      background: var(--t-bg-polaroid);
+      border-radius: 16px;
+      box-shadow: 0 2px 2px var(--t-shadow-polaroid-1), 0 4px 4px var(--t-shadow-polaroid-2);
+      overflow: hidden;
+      transform-origin: center 75%;
+      cursor: grab;
+      touch-action: pan-y;
+      will-change: transform, opacity;
+      /* Smooth spring-back when NOT dragging */
+      transition: transform 0.42s cubic-bezier(0.34,1.4,0.64,1),
+                  opacity   0.42s ease;
+    }
+    /* While ANY drag is happening — kill ALL transitions so follow is instant */
+    .card-deck.deck-dragging .p-card {
+      transition: none !important;
+      cursor: grabbing;
+    }
+    /* Fly-away card gets its own transition (applied after deck-dragging removed) */
+    .p-card.fly-away {
+      transition: transform 0.38s cubic-bezier(0.4,0,0.6,1),
+                  opacity   0.30s ease !important;
+    }
+
+    /* dots */
+    .c-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--t-dot-inactive);
+      transition: background 0.3s, transform 0.3s;
+    }
+    .c-dot.active { background: var(--t-dot-active); transform: scale(1.3); }
+
+    /* Ken Burns — gentle zoom on the active card image */
+    @keyframes kenburns {
+      0%   { transform: scale(1)    translate(0%,    0%);    }
+      50%  { transform: scale(1.06) translate(-1%,  -0.5%); }
+      100% { transform: scale(1.04) translate(0.8%, -0.8%); }
+    }
+    .c-card.s-c .card-img {
+      animation: kenburns 7s ease-in-out infinite alternate;
+      transform-origin: center center;
+    }
+    .c-card:not(.s-c) .card-img {
+      animation: none;
+    }
+
+    /* Dark mode: invert dark UI icons on dark surfaces */
+    [data-theme="dark"] .t-invert-icon img {
+      filter: brightness(0) invert(1);
+    }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div style="display:flex; flex-direction:column; overflow:hidden;">
+
+    <!-- ═══════════════════════════════════════ TOP ═══════════════════════════════════════ -->
+    <div style="display:flex; flex-direction:column; gap:0; padding:16px 0;">
+
+      <!-- Location + Search -->
+      <div style="display:flex; flex-direction:column; gap:8px; padding-bottom:16px;">
+
+        <!-- Location header -->
+        <div style="display:flex; flex-direction:column; height:50px; padding:0 16px;">
+          <p class="fi" style="font-size:16px; line-height:22px; color:var(--t-text-muted); letter-spacing:-0.18px;">Getaway journeys from</p>
+          <div style="display:flex; gap:2px; align-items:center; padding-bottom:2px;">
+            <p class="fi-b" style="font-size:20px; line-height:26px; color:var(--t-text-primary); letter-spacing:-0.33px; white-space:nowrap;">Bangalore</p>
+            <div class="t-invert-icon" style="width:24px; height:24px; flex-shrink:0;">
+              <img src="icons/expand_more.svg" alt="" width="24" height="24" style="display:block; object-fit:contain;">
+            </div>
+          </div>
+        </div>
+
+        <!-- Ray Search Bar -->
+        <div style="padding:0 16px;">
+          <div style="background:var(--t-bg-chip); border:1.5px solid #285bf3; border-radius:999px; display:flex; align-items:center; padding:0 4px;">
+            <!-- AI sparkle icon -->
+            <div style="display:flex; height:48px; align-items:center; justify-content:center; padding:12px 8px; flex-shrink:0;">
+              <img src="icons/ai-icon.svg" alt="" width="18" height="18" style="display:block; object-fit:contain;">
+            </div>
+            <!-- Text -->
+            <div style="flex:1; display:flex; flex-direction:column; gap:0; justify-content:center; min-width:0;">
+              <p class="fi" style="font-size:11px; line-height:16px; color:var(--t-text-secondary); letter-spacing:0.05px;">Ask Ray</p>
+              <p class="fi" style="font-size:14px; line-height:20px; color:var(--t-text-primary); letter-spacing:-0.09px;">Happening this weekend</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Filters — rendered from GETAWAY_CATEGORIES in sections.js -->
+      <div id="categoryChipsRow" class="no-scroll" style="display:flex; gap:8px; align-items:flex-start; padding:0 16px; overflow-x:auto;"></div>
+    </div>
+
+    <!-- ═══════════════════════════════════ FEATURED ═════════════════════════════════════ -->
+    <div style="background:var(--t-bg-section-alt); display:flex; flex-direction:column; gap:0; align-items:center; justify-content:center; padding:32px 16px;">
+      <div style="display:flex; flex-direction:column; gap:16px; align-items:center; width:100%;">
+
+        <!-- Title -->
+        <div style="display:flex; flex-direction:column; align-items:center; width:100%;">
+          <p class="fi-b" style="font-size:28px; line-height:34px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.59px; white-space:nowrap; margin-bottom:-2px;">This weekend</p>
+          <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; width:100%; margin-bottom:-2px;">
+            <span>Handpicked escapes</span>
+          </div>
+          <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+            <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+                <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+          </div>
+        </div>
+
+        <!-- Animated Carousel -->
+        <div id="carousel" style="position:relative; width:360px; margin:0 -16px; height:450px; overflow:hidden; flex-shrink:0; touch-action:pan-y;"></div>
+
+        <!-- Dots indicator -->
+        <div id="carouselDots" style="display:flex; gap:6px; justify-content:center; margin-top:-4px;"></div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ BUDGET ═══════════════════════════════════════ -->
+    <div style="display:flex; flex-direction:column; gap:0; align-items:flex-start; padding:32px 0;">
+
+      <!-- Title -->
+      <div style="display:flex; flex-direction:column; align-items:center; padding:0 16px; width:100%; margin-bottom:-2px;">
+        <p class="fi-b" style="font-size:22px; line-height:28px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.4px; width:206px; height:56px; margin-bottom:-2px;">Getaway plans under ₹5000</p>
+        <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; width:100%; margin-bottom:-2px;">
+          <span>Budget friendly getaways</span>
+        </div>
+        <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+          <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+            <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Cards Row -->
+      <div id="budgetCardsRow" class="no-scroll" style="display:flex; gap:8px; align-items:center; padding:16px 16px 0; overflow-x:auto; width:100%;"></div>
+
+      <!-- View all destinations button -->
+      <div style="padding:16px 16px 0; width:100%;">
+        <button class="fi-m" onclick="window.location.href=getawayListUrl('budget')" style="width:100%; height:48px; background:none; color:var(--t-text-primary); border:none; font-size:16px; line-height:22px; letter-spacing:-0.18px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:center;">View all destinations</button>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════ FOR THE SEASON ══════════════════════════════════ -->
+    <div style="background:var(--t-bg-section-alt); display:flex; flex-direction:column; gap:8px; align-items:flex-start; justify-content:center; padding:32px 16px;">
+
+      <!-- Title -->
+      <div style="display:flex; flex-direction:column; gap:0; align-items:center; justify-content:center; padding-bottom:8px; width:100%;">
+        <div style="display:flex; flex-direction:column; align-items:center;">
+          <p class="fi-b" style="font-size:22px; line-height:28px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.4px; white-space:nowrap; margin-bottom:-2px;">For the &ldquo;Monsoon travel&rdquo;</p>
+          <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; min-width:100%; margin-bottom:-2px;">
+            <span>Seasonal escapes</span>
+          </div>
+          <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+            <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+                <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Swipeable card deck — 333px card + 22px deepest y offset = 355px -->
+      <div id="seasonDeck" class="card-deck" style="position:relative; width:100%; height:355px; flex-shrink:0; overflow:visible; touch-action:pan-y;"></div>
+
+      <!-- View all destinations button -->
+      <button class="fi-m" onclick="window.location.href=getawayListUrl('monsoon')" style="width:100%; height:48px; background:none; color:var(--t-text-primary); border:none; font-size:16px; line-height:22px; letter-spacing:-0.18px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:center;">View all destinations</button>
+    </div>
+
+
+    <!-- ═══════════════════════════════════ HIDDEN GEMS ════════════════════════════════════ -->
+    <div style="display:flex; flex-direction:column; gap:0; align-items:flex-start; padding-top:32px; padding-bottom:32px;">
+
+      <!-- Title -->
+      <div style="display:flex; flex-direction:column; gap:0; align-items:center; justify-content:center; padding-bottom:16px; width:100%;">
+        <div style="display:flex; flex-direction:column; align-items:center;">
+          <p class="fi-b" style="font-size:22px; line-height:28px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.4px; white-space:nowrap; margin-bottom:-2px;">Hidden gems</p>
+          <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; min-width:100%;">
+            <span>Less explored</span>
+          </div>
+          <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+            <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+                <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Row -->
+      <div id="gemsCardsRow" class="no-scroll" style="display:flex; gap:8px; align-items:center; padding:0 16px; overflow-x:auto; width:100%;"></div>
+
+      <!-- View all destinations (Action) -->
+      <div style="padding:16px 16px 0; width:100%;">
+        <button class="fi-m" onclick="window.location.href=getawayListUrl('gems')" style="width:100%; height:48px; background:none; color:var(--t-text-primary); border:none; font-size:16px; line-height:22px; letter-spacing:-0.18px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:center;">View all destinations</button>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════ TOWNS ════════════════════════════════════════ -->
+    <div id="townsSection" style="background:var(--t-bg-section-cultural); display:flex; flex-direction:column; gap:12px; align-items:flex-start; padding:32px 0; width:360px;">
+
+      <!-- Title -->
+      <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%;">
+        <div style="display:flex; flex-direction:column; align-items:center;">
+          <p class="fi-b" style="font-size:22px; line-height:28px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.4px; white-space:nowrap; margin-bottom:-2px;">Spiritual getaways</p>
+          <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; min-width:100%; margin-bottom:-2px;">
+            <span>soul breaks</span>
+          </div>
+          <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+            <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+                <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- City Cards Row — rendered by JS from TOWNS data -->
+      <div id="townCardsRow" class="no-scroll" style="display:flex; gap:8px; align-items:center; padding:0 16px; overflow-x:auto; width:100%;"></div>
+
+      <!-- View all Spiritual destinations -->
+      <div style="padding:4px 16px 0; width:100%;">
+        <button class="fi-m" onclick="window.location.href=getawayListUrl('spiritual')" style="width:100%; height:48px; background:none; color:var(--t-text-primary); border:none; font-size:16px; line-height:22px; letter-spacing:-0.18px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:center;">View all destinations</button>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════ CULTURAL & HISTORICAL ═══════════════════════════════ -->
+    <div style="display:flex; flex-direction:column; gap:16px; align-items:flex-start; padding:32px 0;">
+
+      <!-- Title -->
+      <div style="display:flex; flex-direction:column; gap:0; align-items:center; justify-content:center; width:100%;">
+        <div style="display:flex; flex-direction:column; align-items:center; width:100%;">
+          <p class="fi-b" style="font-size:22px; line-height:28px; color:var(--t-text-primary); text-align:center; letter-spacing:-0.4px; width:254px;">Cultural &amp; Heritage</p>
+          <div class="fc" style="font-size:28px; line-height:normal; color:#e76823; text-align:center; letter-spacing:-1px; height:26px; display:flex; align-items:flex-end; justify-content:center; width:100%;">
+            <span>A peaceful escape</span>
+          </div>
+          <div style="height:8px; width:89px; position:relative; margin-top:2px;">
+            <svg width="89" height="8" viewBox="0 0 89 8" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;width:100%;height:100%;" preserveAspectRatio="none">
+                <path d="M1 6 C 12 2, 24 8, 36 5 C 48 2, 60 8, 72 5 C 80 3, 85 6, 88 5" stroke="#e76823" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Row -->
+      <div id="histCardsRow" class="no-scroll" style="display:flex; gap:8px; align-items:center; padding:0 16px; overflow-x:auto; width:100%;"></div>
+
+      <!-- View all destinations (Action) -->
+      <div style="padding:0 16px; width:100%;">
+        <button class="fi-m" onclick="window.location.href=getawayListUrl('heritage')" style="width:100%; height:48px; background:none; color:var(--t-text-primary); border:none; font-size:16px; line-height:22px; letter-spacing:-0.18px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; text-align:center;">View all destinations</button>
+      </div>
+    </div>
+
+  </div><!-- end content -->
+</div><!-- end app -->
+
+<script src="sections.js"></script>
+<script>
+  /* ── Theme (light default; toggle wired up later) ── */
+  window.setGetawayTheme = function(theme) {
+    if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      try { localStorage.setItem('getaway-theme', 'dark'); } catch (e) {}
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      try { localStorage.setItem('getaway-theme', 'light'); } catch (e) {}
+    }
+  };
+  (function initTheme() {
+    var t = new URLSearchParams(window.location.search).get('theme');
+    if (!t) { try { t = localStorage.getItem('getaway-theme'); } catch (e) {} }
+    if (t === 'dark') window.setGetawayTheme('dark');
+  })();
+
+  /* ── Viewport scaling ────────────────────────── */
+  function setScale() {
+    var app = document.getElementById('app');
+    if (!app) return;
+    var s = window.innerWidth / 360;
+    app.style.marginBottom = '0';
+    app.style.height = 'auto';
+    app.style.transform = 'none';
+    var h = app.scrollHeight;
+    app.style.transform = 'scale(' + s + ')';
+    app.style.height = h + 'px';
+    app.style.overflow = 'hidden';
+    app.style.marginBottom = (h * (s - 1)) + 'px';
+    document.body.style.height = (h * s) + 'px';
+  }
+  window.addEventListener('resize', setScale);
+  window.addEventListener('load', function() {
+    setScale();
+    setTimeout(setScale, 300);
+    setTimeout(setScale, 800);
+  });
+  setScale();
+
+  /* ── Shared destination card meta ─────────────── */
+  function destPill(text, isPlace) {
+    return '<div class="dest-pill' + (isPlace ? ' dest-pill-place' : '') + '">' +
+      '<p class="fi dest-pill-t">' + text + '</p></div>';
+  }
+  function destCardHTML(img, alt, place, heading, days) {
+    return '<div class="dest-card">' +
+      '<img src="' + img + '" class="card-img" alt="' + alt + '">' +
+      '<div class="dest-card-grad"></div>' +
+      '<div class="dest-card-body"><div class="dest-meta">' +
+        destPill(place, true) +
+        '<p class="fi-m dest-head">' + heading + '</p>' +
+        '<p class="fi dest-days">Ideal for ' + days + '</p>' +
+      '</div></div></div>';
+  }
+  function renderDestCards(rowId, cards) {
+    var row = document.getElementById(rowId);
+    if (!row) return;
+    row.innerHTML = cards.map(function(c) {
+      return destCardHTML(c.img, c.alt || c.heading, c.place, c.heading, c.days);
+    }).join('');
+    setTimeout(setScale, 100);
+  }
+
+  /* ── Category chips ──────────────────────────── */
+  (function() {
+    var iconMap = {
+      water_sports: 'icons/water_sports.svg',
+      adventure:    'icons/adventure.svg',
+      darshan:      'icons/darshan.svg',
+      relaxation:   'icons/relaxation.svg',
+      natural_wildlife: 'icons/natural_wildlife.svg',
+      people:       'icons/people.svg',
+      outdoor_activities: 'icons/outdoor_activities.svg',
+      date_range:   'icons/date_range.svg',
+      calendar:     'icons/calendar.svg'
+    };
+    var row = document.getElementById('categoryChipsRow');
+    if (!row || !window.GETAWAY_CATEGORIES) return;
+    row.innerHTML = window.GETAWAY_CATEGORIES.map(function(c) {
+      var iconSrc = iconMap[c.icon] || 'icons/outdoor_activities.svg';
+      var sectionId = c.id;
+      return '<div onclick="window.location.href=getawayListUrl(\'' + sectionId + '\')" style="background:var(--t-bg-chip); border:1px solid var(--t-border-weak); display:flex; flex-direction:column; gap:4px; align-items:center; justify-content:flex-end; padding:10px; border-radius:16px; flex-shrink:0; cursor:pointer;">' +
+        '<div class="t-invert-icon" style="width:32px; height:32px;"><img src="' + iconSrc + '" alt="" width="32" height="32" style="display:block; object-fit:contain;"></div>' +
+        '<p class="fi" style="font-size:12px; line-height:16px; color:var(--t-text-primary); letter-spacing:0.01px; white-space:nowrap;">' + c.label + '</p>' +
+        '</div>';
+    }).join('');
+  })();
+
+  /* ── Carousel ────────────────────────────────── */
+  (function() {
+    /* Merge: handpicked weekend data (image-only) + existing video slides */
+    var weekendItems = (window.GETAWAY_SECTIONS && window.GETAWAY_SECTIONS.weekend)
+      ? window.GETAWAY_SECTIONS.weekend.items : [];
+
+    /* Video overrides for destinations we have local video for */
+    var videoMap = {
+      'Kannur, Kerala':      { video: 'kannur-hero.mp4', img: 'Kannur-optimized.png', link: 'detail.html?id=kannur' },
+      'Coorg, Karnataka':    { video: 'coorg-hero.mp4',  img: 'Coorg-optimized.webp', link: 'detail.html?id=coorg' },
+      'Fort Kochi, Kerala':  { video: 'kochi-hero.mp4',  img: 'Kochi-optimized.webp', link: 'detail.html?id=kochi' }
+    };
+
+    var slides = weekendItems.map(function(item) {
+      var override = videoMap[item.place] || {};
+      return {
+        img:   override.img || item.img,
+        video: override.video || null,
+        place: item.place,
+        title: item.heading,
+        desc:  item.days + ' · ' + item.place,
+        tag:   item.tag,
+        link:  override.link || item.link || ''
+      };
+    });
+
+    var active = 0;
+    var el = document.getElementById('carousel');
+    var dotsEl = document.getElementById('carouselDots');
+
+    /* Build cards */
+    slides.forEach(function(s, i) {
+      var card = document.createElement('div');
+      card.className = 'c-card';
+      card.innerHTML =
+        (s.video
+          ? '<video class="card-img" src="' + s.video + '" autoplay muted loop playsinline preload="auto" style="object-fit:cover;"></video>'
+          : '<img src="' + s.img + '" class="card-img">') +
+        '<div class="c-overlay">' +
+          /* place pill */ '<div class="c-date"><p class="fi" style="font-size:14px;line-height:20px;color:white;white-space:nowrap;letter-spacing:-0.09px;">' + s.place + '</p></div>' +
+          /* title+desc */ '<div class="c-title">' +
+            '<p class="fi-b" style="font-size:22px;line-height:28px;color:white;letter-spacing:-0.4px;">' + s.title + '</p>' +
+            '<p class="fi" style="font-size:13px;line-height:18px;color:rgba(255,255,255,0.72);white-space:pre-line;letter-spacing:0.01px;">' + s.desc + '</p>' +
+          '</div>' +
+          /* tag */ '<div class="c-tag"><p class="fi" style="font-size:12px;line-height:15px;color:white;letter-spacing:0.05px;white-space:nowrap;">' + s.tag + '</p></div>' +
+        '</div>';
+      el.appendChild(card);
+    });
+
+    /* Build dots */
+    slides.forEach(function(_, i) {
+      var dot = document.createElement('div');
+      dot.className = 'c-dot' + (i === 0 ? ' active' : '');
+      dotsEl.appendChild(dot);
+    });
+
+    /* State → class mapping (circular — seamless infinite loop) */
+    function stateClass(i) {
+      var n = slides.length;
+      var d = i - active;
+      /* Normalise to the shortest circular path */
+      if (d >  n / 2) d -= n;
+      if (d < -n / 2) d += n;
+
+      if (d === 0)  return 's-c';
+      if (d === -1) return 's-l';
+      if (d ===  1) return 's-r';
+      if (d <= -2)  return 's-fl';
+      return 's-fr';
+    }
+
+    function render() {
+      var cards = el.querySelectorAll('.c-card');
+      cards.forEach(function(card, i) {
+        card.className = 'c-card ' + stateClass(i);
+      });
+      /* Track active slide link for "View all" button — carry theme param */
+      var _th = document.documentElement.getAttribute('data-theme') === 'dark' ? '?theme=dark' : '';
+      var _base = slides[active].link || 'detail.html?id=kannur';
+      window._activeSlideLink = _base.indexOf('?') >= 0 ? _base + (_th ? '&theme=dark' : '') : _base + _th;
+      var dots = dotsEl.querySelectorAll('.c-dot');
+      dots.forEach(function(dot, i) {
+        dot.className = 'c-dot' + (i === active ? ' active' : '');
+      });
+      setScale(); /* recalc page height after rerender */
+    }
+    render();
+
+    /* Auto-advance ──────────────────────────────── */
+    var timer = null;
+
+    function startAuto() {
+      stopAuto();
+      timer = setInterval(function() {
+        active = (active + 1) % slides.length;
+        render();
+      }, 3800);
+    }
+    function stopAuto() {
+      if (timer) { clearInterval(timer); timer = null; }
+    }
+    startAuto();
+
+    /* Touch / pointer swipe ─────────────────────── */
+    var startX = 0, startY = 0, dragging = false;
+
+    function onStart(x, y) { startX = x; startY = y; dragging = true; stopAuto(); }
+    function onEnd(x, y) {
+      if (!dragging) return;
+      dragging = false;
+      var dx = x - startX;
+      var dy = y - startY;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 44) {
+        /* swipe */
+        if (dx < 0) active = (active + 1) % slides.length;
+        else        active = (active - 1 + slides.length) % slides.length;
+        render();
+      } else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
+        /* tap on center card → navigate if slide has a link */
+        var sl = slides[active];
+        if (sl.link) {
+          var _th2 = document.documentElement.getAttribute('data-theme') === 'dark' ? '?theme=dark' : '';
+          var _lnk = sl.link.indexOf('?') >= 0 ? sl.link + (_th2 ? '&theme=dark' : '') : sl.link + _th2;
+          window.location.href = _lnk;
+        }
+      }
+      /* Resume auto-play after a short pause */
+      setTimeout(startAuto, 2500);
+    }
+
+    el.addEventListener('touchstart', function(e){ onStart(e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+    el.addEventListener('touchend',   function(e){ onEnd(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, {passive:true});
+    el.addEventListener('mousedown',  function(e){ onStart(e.clientX, e.clientY); });
+    el.addEventListener('mouseup',    function(e){ onEnd(e.clientX, e.clientY); });
+    el.addEventListener('mouseleave', function(e){ if(dragging) onEnd(e.clientX, e.clientY); });
+  })();
+
+  /* ── Swipeable polaroid card deck ─────────────── */
+  function initSwipeDeck(deckId, cards) {
+    var STACK = [
+      { x:  0,  y:  0, r:  0,  s:1,    op:1    },
+      { x: 22,  y:  5, r:  5,  s:0.97, op:0.82 },
+      { x:-24,  y: 10, r: -5,  s:0.94, op:0.68 },
+      { x: 14,  y: 16, r:  3,  s:0.91, op:0.52 },
+      { x: -8,  y: 22, r: 10,  s:0.88, op:0.35 }
+    ];
+
+    var deck   = document.getElementById(deckId);
+    if (!deck) return;
+    var active = 0;
+    var n      = cards.length;
+    var els    = [];
+
+    for (var i = n - 1; i >= 0; i--) {
+      var c  = cards[i];
+      var el = document.createElement('div');
+      el.className = 'p-card';
+      el.style.display       = 'flex';
+      el.style.flexDirection = 'column';
+      el.style.gap           = '8px';
+      el.style.padding       = '8px 8px 12px';
+      el.innerHTML =
+        '<div style="flex:1;min-height:0;border-radius:10px;overflow:hidden;position:relative;">' +
+          '<img src="' + c.img + '" style="width:100%;height:100%;object-fit:cover;display:block;">' +
+          '<div style="position:absolute;left:12px;top:12px;">' + destPill(c.place, true) + '</div>' +
+        '</div>' +
+        '<div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;' +
+             'justify-content:center;width:100%;text-align:center;gap:4px;">' +
+          '<p class="fi-m" style="font-size:16px;line-height:22px;color:var(--t-card-text-primary);letter-spacing:-0.18px;overflow:hidden;text-overflow:ellipsis;width:100%;">' + (c.title || c.heading) + '</p>' +
+          '<p class="fi" style="font-size:12px;line-height:16px;color:var(--t-text-muted);letter-spacing:0.01px;">Ideal for ' + c.days + '</p>' +
+        '</div>';
+      deck.appendChild(el);
+      els[i] = el;
+    }
+
+    function applyStack(el, sp) {
+      el.style.transform = 'translate(' + sp.x + 'px,' + sp.y + 'px) rotate(' + sp.r + 'deg) scale(' + sp.s + ')';
+      el.style.opacity   = String(sp.op);
+    }
+
+    function render() {
+      for (var i = 0; i < n; i++) {
+        var rel = (i - active + n) % n;
+        var el  = els[i];
+        if (rel < STACK.length) {
+          el.style.zIndex        = STACK.length - rel;
+          el.style.pointerEvents = rel === 0 ? 'auto' : 'none';
+          applyStack(el, STACK[rel]);
+        } else {
+          el.style.zIndex        = '0';
+          el.style.pointerEvents = 'none';
+          el.style.opacity       = '0';
+          el.style.transform     = 'translate(' + STACK[4].x + 'px,' + STACK[4].y + 'px) rotate(' + STACK[4].r + 'deg) scale(' + STACK[4].s + ')';
+        }
+      }
+    }
+    render();
+
+    var startX = 0, startY = 0, isDragging = false;
+
+    function onStart(x, y) {
+      if (isDragging) return;
+      startX     = x;
+      startY     = y;
+      isDragging = true;
+      deck.classList.add('deck-dragging');
+    }
+
+    function onMove(x, y) {
+      if (!isDragging) return;
+      var dx   = x - startX;
+      var dy   = y - startY;
+      var prog = Math.min(Math.abs(dx) / 130, 1);
+
+      els[active].style.transform =
+        'translate(' + dx + 'px,' + (dy * 0.25) + 'px) rotate(' + (dx / 14) + 'deg) scale(1)';
+
+      for (var i = 1; i < STACK.length; i++) {
+        var idx = (active + i) % n;
+        var cur = STACK[i], prv = STACK[i - 1];
+        var t   = prog * 0.6;
+        els[idx].style.transform =
+          'translate(' + lerp(cur.x,prv.x,t) + 'px,' + lerp(cur.y,prv.y,t) + 'px)' +
+          ' rotate(' + lerp(cur.r,prv.r,t) + 'deg)' +
+          ' scale(' + lerp(cur.s,prv.s,t) + ')';
+        els[idx].style.opacity = String(lerp(cur.op, prv.op, t));
+      }
+    }
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+
+    function onEnd(x) {
+      if (!isDragging) return;
+      isDragging = false;
+
+      var dx         = x - startX;
+      var prevActive = active;
+      var topEl      = els[prevActive];
+
+      if (Math.abs(dx) > 80) {
+        deck.classList.remove('deck-dragging');
+
+        var dir = dx > 0 ? 1 : -1;
+        topEl.classList.add('fly-away');
+        topEl.style.pointerEvents = 'none';
+        topEl.style.transform =
+          'translate(' + (dir * 520) + 'px,-50px) rotate(' + (dir * 26) + 'deg) scale(0.9)';
+        topEl.style.opacity = '0';
+
+        active = (active + 1) % n;
+        for (var j = 0; j < n; j++) {
+          if (j === prevActive) continue;
+          var rel = (j - active + n) % n;
+          var el  = els[j];
+          if (rel < STACK.length) {
+            el.style.zIndex        = STACK.length - rel;
+            el.style.pointerEvents = rel === 0 ? 'auto' : 'none';
+            applyStack(el, STACK[rel]);
+          } else {
+            el.style.zIndex        = '0';
+            el.style.pointerEvents = 'none';
+            el.style.opacity       = '0';
+          }
+        }
+
+        setTimeout(function() {
+          topEl.classList.remove('fly-away');
+          topEl.style.transition = 'none';
+          var newRel = (prevActive - active + n) % n;
+          var sp     = newRel < STACK.length ? STACK[newRel] : STACK[4];
+          topEl.style.transform     = 'translate(' + sp.x + 'px,' + sp.y + 'px) rotate(' + sp.r + 'deg) scale(' + sp.s + ')';
+          topEl.style.opacity       = newRel < STACK.length ? String(sp.op) : '0';
+          topEl.style.zIndex        = newRel < STACK.length ? String(STACK.length - newRel) : '0';
+          topEl.style.pointerEvents = newRel === 0 ? 'auto' : 'none';
+          requestAnimationFrame(function() {
+            requestAnimationFrame(function() {
+              topEl.style.transition = '';
+            });
+          });
+        }, 420);
+
+      } else {
+        deck.classList.remove('deck-dragging');
+        render();
+      }
+    }
+
+    deck.addEventListener('touchstart', function(e) {
+      onStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, {passive:true});
+    deck.addEventListener('touchmove', function(e) {
+      onMove(e.touches[0].clientX, e.touches[0].clientY);
+      e.preventDefault();
+    }, {passive:false});
+    deck.addEventListener('touchend', function(e) {
+      onEnd(e.changedTouches[0].clientX);
+    }, {passive:true});
+
+    deck.addEventListener('mousedown', function(e) { onStart(e.clientX, e.clientY); });
+    window.addEventListener('mousemove', function(e) { if (isDragging) onMove(e.clientX, e.clientY); });
+    window.addEventListener('mouseup',   function(e) { if (isDragging) onEnd(e.clientX); });
+  }
+
+  /* ── Budget cards ─────────────────────────────── */
+  renderDestCards('budgetCardsRow', GETAWAY_SECTIONS.budget.items);
+
+  /* ── Hidden gems cards ────────────────────────── */
+  renderDestCards('gemsCardsRow', GETAWAY_SECTIONS.gems.items);
+
+  /* ── Cultural & Heritage cards (horizontal scroll) ── */
+  renderDestCards('histCardsRow', GETAWAY_SECTIONS.heritage.items);
+
+  /* ── Monsoon travel cards (swipe deck) ────────── */
+  initSwipeDeck('seasonDeck', GETAWAY_SECTIONS.monsoon.items);
+
+  /* ── Spiritual getaways — from GETAWAY_SECTIONS.spiritual ─────── */
+  (function() {
+    var src = window.GETAWAY_SECTIONS && window.GETAWAY_SECTIONS.spiritual
+      ? window.GETAWAY_SECTIONS.spiritual.items : [];
+    var TOWNS = src.map(function(item) {
+      var name = item.place.split(',')[0].trim();
+      var sub  = item.tag.split(' . ')[0];
+      var days = (item.days || '2 days').replace(/[^0-9]/g, '').slice(0,2).padStart(2,'0');
+      return { name: name, sub: sub, days: days, img: item.img, link: item.link || '' };
+    });
+
+    var row = document.getElementById('townCardsRow');
+    if (!row) return;
+
+    TOWNS.forEach(function(t) {
+      var card = document.createElement('div');
+      var _th = document.documentElement.getAttribute('data-theme') === 'dark' ? '?theme=dark' : '';
+      if (t.link) {
+        var _lnk = t.link + (_th ? (t.link.indexOf('?') >= 0 ? '&theme=dark' : '?theme=dark') : '');
+        card.style.cursor = 'pointer';
+        card.onclick = (function(url){ return function(){ window.location.href = url; }; })(_lnk);
+      }
+      card.style.cssText += 'position:relative;width:136px;height:196px;border-radius:999px;flex-shrink:0;' + (t.link ? 'cursor:pointer;' : '');
+      card.innerHTML =
+        '<img src="'+t.img+'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:999px;">' +
+        '<div style="position:absolute;inset:0;background:linear-gradient(to bottom,rgba(102,102,102,0) 29.082%,rgba(0,0,0,0.8) 90.051%);border-radius:999px;"></div>' +
+        '<div style="position:absolute;width:125px;height:184px;left:5.5px;top:6px;border:1.5px solid white;border-radius:80px;pointer-events:none;opacity:0.35;"></div>' +
+        '<div style="position:absolute;top:94px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:0;width:128px;">' +
+          '<div style="backdrop-filter:blur(4.5px);-webkit-backdrop-filter:blur(4.5px);background:rgba(29,29,29,0.4);padding:2px 4px;border-radius:16px;white-space:nowrap;display:flex;align-items:center;justify-content:center;">' +
+            '<p class="fi" style="font-size:11px;line-height:14px;color:#f7c14e;letter-spacing:0.05px;white-space:nowrap;">'+t.days+' Days trip to</p>' +
+          '</div>' +
+          '<div style="text-align:center;white-space:nowrap;color:white;width:100%;margin-top:2px;">' +
+            '<p style="font-size:16px;line-height:20px;font-weight:700;font-family:Inter,sans-serif;-webkit-text-stroke-width:4px;-webkit-text-stroke-color:rgba(28,28,28,0.9);paint-order:stroke fill;text-shadow:0 4px 4px rgba(0,0,0,0.4);letter-spacing:-0.18px;">'+t.name+'</p>' +
+            '<p class="fi" style="font-size:12px;line-height:14px;letter-spacing:0.01px;margin-top:-2px;">'+t.sub+'</p>' +
+          '</div>' +
+        '</div>';
+      row.appendChild(card);
+    });
+
+    setTimeout(setScale, 100);
+  })();
+</script>
+</body>
+</html>
